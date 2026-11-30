@@ -82,7 +82,7 @@ metadata:
   {{- include "commons-operator.labels" . | nindent 4 }}
 rules:
   # Load, or create on first start, the Secret holding the key of the content digests tracked by
-  # the StatefulSet restarter.
+  # the restarter-controller.
   - apiGroups:
       - ""
     resources:
