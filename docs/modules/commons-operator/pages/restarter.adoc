@@ -75,7 +75,7 @@ The operator creates this key in the Secret `commons-operator-restarter-digest-k
 Deleting that Secret, or the namespace, makes the operator create a new key on its next start, which changes every hash and therefore rolling-restarts every StatefulSet managed by the restarter once.
 
 Earlier releases counted every write to a referenced object as a change, and stored its resource version instead of a hash of its content.
-Upgrading from such a release does not restart any Pods by itself: the operator keeps the value of every referenced object that has not been written since the Pods were last rolled.
+Upgrading from such an commons-operator release does not restart any Pods by itself: the operator keeps the value of every referenced object that has not been written since the Pods were last rolled.
 The next write to such an object restarts the Pods once, as it would have before the upgrade, and from then on only content changes do.
 
 ==== Pod template annotations
