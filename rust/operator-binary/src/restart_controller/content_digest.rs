@@ -6,9 +6,9 @@
 //! as metadata can hold the content too, e.g. the `kubectl.kubernetes.io/last-applied-configuration`
 //! annotation of objects created with `kubectl apply`. So its stores hold no content.
 //!
-//! The digests are keyed with a [`DigestKey`] and bound to the uid of their object, so that anyone
-//! who can read them in the Pod template annotations learns nothing about the content beyond
-//! whether it changed.
+//! The digests are keyed with a [`DigestKey`] and bound to the namespace and name of their object,
+//! so that anyone who can read them in the Pod template annotations learns nothing about the
+//! content beyond whether it changed.
 
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
@@ -30,16 +30,17 @@ const CONTENT_DIGEST_ANNOTATION: &str = "restarter.stackable.tech/content-digest
 
 /// An object whose content can be digested.
 pub trait ContentDigest: Resource<DynamicType = ()> {
-    /// Keyed digest over the parts of the object that a Pod can read, bound to the object's `uid`.
-    fn content_digest(&self, uid: &str, digest_key: &DigestKey) -> String;
+    /// Keyed digest over the parts of the object that a Pod can read, bound to the object's
+    /// `namespace` and `name`.
+    fn content_digest(&self, namespace: &str, name: &str, digest_key: &DigestKey) -> String;
 
     /// Removes the parts of the object that [`ContentDigest::content_digest`] covers.
     fn clear_content(&mut self);
 }
 
 impl ContentDigest for ConfigMap {
-    fn content_digest(&self, uid: &str, digest_key: &DigestKey) -> String {
-        let mut mac = object_mac(uid, digest_key);
+    fn content_digest(&self, namespace: &str, name: &str, digest_key: &DigestKey) -> String {
+        let mut mac = object_mac(namespace, name, digest_key);
         mac.update(b"configmap/data");
         for (key, value) in self.data.iter().flatten() {
             update_entry(&mut mac, key, value.as_bytes());
@@ -58,8 +59,8 @@ impl ContentDigest for ConfigMap {
 }
 
 impl ContentDigest for Secret {
-    fn content_digest(&self, uid: &str, digest_key: &DigestKey) -> String {
-        let mut mac = object_mac(uid, digest_key);
+    fn content_digest(&self, namespace: &str, name: &str, digest_key: &DigestKey) -> String {
+        let mut mac = object_mac(namespace, name, digest_key);
         mac.update(b"secret/data");
         for (key, value) in self.data.iter().flatten() {
             update_entry(&mut mac, key, &value.0);
@@ -80,13 +81,15 @@ impl ContentDigest for Secret {
 /// restarter needs. All labels, managed fields and other annotations are dropped, as they can
 /// hold the content as well.
 ///
-/// Without a uid, which every object from the API server has, no digest is stored.
+/// Without a namespace and name, which every ConfigMap and Secret from the API server has, no
+/// digest is stored.
 pub fn replace_content_by_digest<K: ContentDigest>(object: &mut K, digest_key: &DigestKey) {
-    let digest = object
-        .meta()
-        .uid
+    let metadata = object.meta();
+    let digest = metadata
+        .namespace
         .as_deref()
-        .map(|uid| object.content_digest(uid, digest_key));
+        .zip(metadata.name.as_deref())
+        .map(|(namespace, name)| object.content_digest(namespace, name, digest_key));
     object.clear_content();
     let metadata = std::mem::take(object.meta_mut());
     *object.meta_mut() = ObjectMeta {
@@ -108,14 +111,17 @@ pub fn stored_digest(metadata: &ObjectMeta) -> Option<&str> {
         .map(String::as_str)
 }
 
-/// Returns a new MAC keyed with `digest_key` and bound to the object with the given `uid`.
+/// Returns a new MAC keyed with `digest_key` and bound to the object with the given `namespace`
+/// and `name`.
 ///
-/// Binding to the uid keeps the digests of different objects apart, even with identical content.
-/// Otherwise anyone able to create an object could have the operator digest guesses of another
-/// object's content and compare the results.
-fn object_mac(uid: &str, digest_key: &DigestKey) -> Hmac<Sha256> {
+/// Binding to the namespace and name keeps the digests of different objects apart, even with
+/// identical content. Otherwise anyone able to create an object could have the operator digest
+/// guesses of another object's content and compare the results. The uid is deliberately not
+/// bound, so that an object recreated with the same content keeps its digest.
+fn object_mac(namespace: &str, name: &str, digest_key: &DigestKey) -> Hmac<Sha256> {
     let mut mac = digest_key.mac();
-    update_entry(&mut mac, "uid", uid.as_bytes());
+    update_entry(&mut mac, "namespace", namespace.as_bytes());
+    update_entry(&mut mac, "name", name.as_bytes());
     mac
 }
 
@@ -145,7 +151,9 @@ mod tests {
 
     const TEST_KEY: DigestKey = DigestKey::new([42; 32]);
 
-    const TEST_UID: &str = "f9dc0a8f-5f4b-4f52-9d0f-1a0ba1e0bd2c";
+    const TEST_NAMESPACE: &str = "default";
+
+    const TEST_NAME: &str = "config";
 
     fn config_map(data: &[(&str, &str)]) -> ConfigMap {
         ConfigMap {
@@ -171,16 +179,16 @@ mod tests {
         };
 
         assert_eq!(
-            config_map(&[("foo", "bar")]).content_digest(TEST_UID, &TEST_KEY),
-            "aec6a1a9a372bda7f4b7a600d631186f"
+            config_map(&[("foo", "bar")]).content_digest(TEST_NAMESPACE, TEST_NAME, &TEST_KEY),
+            "16a8a672683d1cdb45752e1e75711964"
         );
         assert_eq!(
-            binary_config_map.content_digest(TEST_UID, &TEST_KEY),
-            "c2efb2422a076038e7e3affa23d7ffb1"
+            binary_config_map.content_digest(TEST_NAMESPACE, TEST_NAME, &TEST_KEY),
+            "521d56871584ad4f2ac5d82a3d908b7e"
         );
         assert_eq!(
-            secret.content_digest(TEST_UID, &TEST_KEY),
-            "646f7311f8401d03267d18cf5419ba32"
+            secret.content_digest(TEST_NAMESPACE, TEST_NAME, &TEST_KEY),
+            "652a41e2a833cc2db1c2e4fe4ae0197e"
         );
     }
 
@@ -199,13 +207,13 @@ mod tests {
         };
 
         assert_eq!(
-            config_map(&[("foo", "bar")]).content_digest(TEST_UID, &TEST_KEY),
-            changed.content_digest(TEST_UID, &TEST_KEY)
+            config_map(&[("foo", "bar")]).content_digest(TEST_NAMESPACE, TEST_NAME, &TEST_KEY),
+            changed.content_digest(TEST_NAMESPACE, TEST_NAME, &TEST_KEY)
         );
     }
 
-    /// Each pair would collide without the key, the uid binding, the length prefixes or the field
-    /// prefixes.
+    /// Each pair would collide without the key, the namespace or name binding, the length prefixes
+    /// or the field prefixes.
     #[test]
     fn digest_distinguishes_content() {
         let binary = ConfigMap {
@@ -216,20 +224,28 @@ mod tests {
 
         for (left, right) in [
             (
-                text.content_digest(TEST_UID, &TEST_KEY),
-                text.content_digest(TEST_UID, &DigestKey::new([43; 32])),
+                text.content_digest(TEST_NAMESPACE, TEST_NAME, &TEST_KEY),
+                text.content_digest(TEST_NAMESPACE, TEST_NAME, &DigestKey::new([43; 32])),
             ),
             (
-                text.content_digest(TEST_UID, &TEST_KEY),
-                text.content_digest("0b6f1a52-2d1e-4c43-8c55-5ad3d3a4e7f1", &TEST_KEY),
+                text.content_digest(TEST_NAMESPACE, TEST_NAME, &TEST_KEY),
+                text.content_digest("other", TEST_NAME, &TEST_KEY),
             ),
             (
-                config_map(&[("ab", "c")]).content_digest(TEST_UID, &TEST_KEY),
-                config_map(&[("a", "bc")]).content_digest(TEST_UID, &TEST_KEY),
+                text.content_digest(TEST_NAMESPACE, TEST_NAME, &TEST_KEY),
+                text.content_digest(TEST_NAMESPACE, "other", &TEST_KEY),
             ),
             (
-                text.content_digest(TEST_UID, &TEST_KEY),
-                binary.content_digest(TEST_UID, &TEST_KEY),
+                text.content_digest("ab", "c", &TEST_KEY),
+                text.content_digest("a", "bc", &TEST_KEY),
+            ),
+            (
+                config_map(&[("ab", "c")]).content_digest(TEST_NAMESPACE, TEST_NAME, &TEST_KEY),
+                config_map(&[("a", "bc")]).content_digest(TEST_NAMESPACE, TEST_NAME, &TEST_KEY),
+            ),
+            (
+                text.content_digest(TEST_NAMESPACE, TEST_NAME, &TEST_KEY),
+                binary.content_digest(TEST_NAMESPACE, TEST_NAME, &TEST_KEY),
             ),
         ] {
             assert_ne!(left, right);
@@ -245,11 +261,11 @@ mod tests {
                 r#"{"data":{"foo":"bar"}}"#.to_owned(),
             ),
         ];
-        let mut with_uid = ConfigMap {
+        let mut with_name = ConfigMap {
             metadata: ObjectMeta {
-                name: Some("config".to_owned()),
-                namespace: Some("default".to_owned()),
-                uid: Some(TEST_UID.to_owned()),
+                name: Some(TEST_NAME.to_owned()),
+                namespace: Some(TEST_NAMESPACE.to_owned()),
+                uid: Some("f9dc0a8f-5f4b-4f52-9d0f-1a0ba1e0bd2c".to_owned()),
                 resource_version: Some("12345".to_owned()),
                 labels: Some([("foo".to_owned(), "bar".to_owned())].into()),
                 annotations: Some(annotations.clone().into()),
@@ -259,25 +275,26 @@ mod tests {
             binary_data: Some([("foo".to_owned(), ByteString(b"bar".to_vec()))].into()),
             ..config_map(&[("foo", "bar")])
         };
-        let mut without_uid = ConfigMap {
+        let mut without_name = ConfigMap {
             metadata: ObjectMeta {
+                namespace: Some(TEST_NAMESPACE.to_owned()),
                 annotations: Some(annotations.into()),
                 ..ObjectMeta::default()
             },
             ..config_map(&[("foo", "bar")])
         };
-        let expected_digest = with_uid.content_digest(TEST_UID, &TEST_KEY);
+        let expected_digest = with_name.content_digest(TEST_NAMESPACE, TEST_NAME, &TEST_KEY);
 
-        replace_content_by_digest(&mut with_uid, &TEST_KEY);
-        replace_content_by_digest(&mut without_uid, &TEST_KEY);
+        replace_content_by_digest(&mut with_name, &TEST_KEY);
+        replace_content_by_digest(&mut without_name, &TEST_KEY);
 
         assert_eq!(
-            with_uid,
+            with_name,
             ConfigMap {
                 metadata: ObjectMeta {
-                    name: Some("config".to_owned()),
-                    namespace: Some("default".to_owned()),
-                    uid: Some(TEST_UID.to_owned()),
+                    name: Some(TEST_NAME.to_owned()),
+                    namespace: Some(TEST_NAMESPACE.to_owned()),
+                    uid: Some("f9dc0a8f-5f4b-4f52-9d0f-1a0ba1e0bd2c".to_owned()),
                     resource_version: Some("12345".to_owned()),
                     annotations: Some(
                         [(CONTENT_DIGEST_ANNOTATION.to_owned(), expected_digest)].into()
@@ -287,6 +304,15 @@ mod tests {
                 ..ConfigMap::default()
             }
         );
-        assert_eq!(without_uid, ConfigMap::default());
+        assert_eq!(
+            without_name,
+            ConfigMap {
+                metadata: ObjectMeta {
+                    namespace: Some(TEST_NAMESPACE.to_owned()),
+                    ..ObjectMeta::default()
+                },
+                ..ConfigMap::default()
+            }
+        );
     }
 }

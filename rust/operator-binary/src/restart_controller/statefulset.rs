@@ -298,8 +298,7 @@ fn annotation_key(prefix: &str, object_name: &str) -> Result<String, Error> {
 /// never written keep the value indefinitely, so this has no planned removal: removing it would
 /// cost exactly the restart it avoids.
 ///
-/// A digest never matches, as it is 32 hexadecimal characters, while resourceVersions written by
-/// etcd are decimal numbers of at most 19 digits.
+/// A digest never matches, as it is 32 hexadecimal characters without the `uid/` prefix.
 fn unchanged_resource_version_value(
     metadata: &ObjectMeta,
     previous_value: Option<&str>,
@@ -316,8 +315,10 @@ fn unchanged_resource_version_value(
 ///
 /// `previous_value` is the value the Pod template annotation currently has, if any. It is kept if
 /// it is still up to date, see [`unchanged_resource_version_value`]. Otherwise the value is the
-/// uid of the object followed by the digest of its content (see
-/// [`crate::restart_controller::content_digest`]).
+/// digest of the content of the object (see [`crate::restart_controller::content_digest`]).
+///
+/// The digest does not depend on the uid, so recreating an object with the same content keeps the
+/// value, as long as the operator does not observe the object as missing in between.
 ///
 /// The value is `changes-ignored` if the object is `ignored` via the StatefulSet annotations, or
 /// missing from the store (`None`), i.e. it doesn't exist (yet), e.g. because the StatefulSet was
@@ -340,10 +341,7 @@ fn tracking_value<K: Resource>(
     if let Some(value) = unchanged_resource_version_value(metadata, previous_value) {
         return value;
     }
-    match (metadata.uid.as_deref(), stored_digest(metadata)) {
-        (Some(uid), Some(digest)) => format!("{uid}/{digest}"),
-        _ => "changes-ignored".to_owned(),
-    }
+    stored_digest(metadata).map_or_else(|| "changes-ignored".to_owned(), str::to_owned)
 }
 
 pub async fn get_updated_restarter_annotations(
@@ -570,10 +568,7 @@ mod tests {
                 Some("0a1b2c3d-0000-0000-0000-000000000000/12345".to_owned()),
                 None,
             ),
-            (
-                Some(format!("{uid}/0123456789abcdef0123456789abcdef")),
-                None,
-            ),
+            (Some("0123456789abcdef0123456789abcdef".to_owned()), None),
             (Some("changes-ignored".to_owned()), None),
             (None, None),
         ] {
@@ -596,6 +591,8 @@ mod tests {
         let digest_key = DigestKey::new([42; 32]);
         let mut stored = ConfigMap {
             metadata: ObjectMeta {
+                name: Some("config".to_owned()),
+                namespace: Some("default".to_owned()),
                 uid: Some(uid.to_owned()),
                 resource_version: Some("12345".to_owned()),
                 ..ObjectMeta::default()
@@ -604,10 +601,9 @@ mod tests {
             ..ConfigMap::default()
         };
         replace_content_by_digest(&mut stored, &digest_key);
-        let digest_value = format!(
-            "{uid}/{}",
-            stored_digest(&stored.metadata).expect("the digest should be stored")
-        );
+        let digest_value = stored_digest(&stored.metadata)
+            .expect("the digest should be stored")
+            .to_owned();
         let legacy_value = format!("{uid}/12345");
 
         for (object, ignored, previous_value, expected) in [

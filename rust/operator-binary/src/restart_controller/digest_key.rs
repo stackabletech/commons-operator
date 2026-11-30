@@ -2,7 +2,7 @@
 //!
 //! The digests end up in Pod template annotations, which anyone who can read a StatefulSet or its
 //! Pods can see. Without a secret key, a digest would let them verify guesses of a Secret's
-//! content offline. Each digest is also bound to the uid of its object (see
+//! content offline. Each digest is also bound to the namespace and name of its object (see
 //! [`crate::restart_controller::content_digest`]), so that the operator cannot be used to verify
 //! such guesses either. The key lives in a Secret in the operator namespace, so that it survives
 //! operator restarts: a new key changes every digest and rolling-restarts every StatefulSet managed
