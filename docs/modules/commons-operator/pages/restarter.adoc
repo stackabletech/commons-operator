@@ -65,7 +65,7 @@ spec:
 
 Only a change of the content (`data` and `binaryData` of a ConfigMap, `data` of a Secret) counts as a change.
 Writes that leave the content as it is, for example writes by third parties that only touch the labels, annotations or managed fields of the object, do not restart the Pods.
-If you want to restart the Pods without changing any content, use `kubectl rollout restart statefulset \{name\}`.
+If you want to restart the Pods without changing any content, use `kubectl rollout restart`.
 
 To hash the content, the operator watches ConfigMaps and Secrets including their content.
 It only keeps the hash, not the content.

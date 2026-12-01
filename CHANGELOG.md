@@ -10,8 +10,7 @@ All notable changes to this project will be documented in this file.
   or Secret changes. Previously every write to such an object restarted them, including writes by
   third parties that only touch its metadata. Upgrading does not restart any Pods by itself ([#481]).
 - Extend Helm deployed RBAC permissions to get and create secrets cluster-wide, required to store
-  the key of the content digests in the operator namespace. The permission is part of the
-  ClusterRole so that OLM installs receive it as well ([#481]).
+  the key of the content digests in the operator namespace ([#481]).
 
 ### Fixed
 
