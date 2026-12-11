@@ -11,7 +11,7 @@ All notable changes to this project will be documented in this file.
   third parties that only touch its metadata. Upgrading does not restart any Pods by itself ([#481]).
 - Extend Helm deployed RBAC permissions to get and create secrets in the operator namespace,
   required to store the key of the content digests ([#481]).
-- Bump `stackable-operator` to 0.123.0 ([#483]).
+- Bump `stackable-operator` to 0.124.0 ([#483]).
 
 ### Fixed
 
