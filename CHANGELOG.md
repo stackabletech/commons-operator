@@ -4,54 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### Changed
-
-- The restarter only restarts the Pods of a StatefulSet when the content of a referenced ConfigMap
-  or Secret changes. Previously every write to such an object restarted them, including writes by
-  third parties that only touch its metadata. Upgrading does not restart any Pods by itself ([#481]).
-- Extend Helm deployed RBAC permissions to get and create secrets in the operator namespace,
-  required to store the key of the content digests ([#481]).
-
-### Fixed
-
-- The restarter no longer rolling-restarts StatefulSets twice when the operator starts. Previously
-  a StatefulSet reconciled before the initial list of ConfigMaps and Secrets was complete saw every
-  referenced object as missing ([#481]).
-
-[#481]: https://github.com/stackabletech/commons-operator/pull/481
-
-## [26.11.0] - 2026-11-20
-
-## [26.11.0-rc1] - 2026-11-19
-
-### Added
-
-- Install and manage the OpenLineageConnection Custom Resource Definition ([#435]).
-- Add `/ready` endpoint to the operator Deployment, which reports the CRD installation status ([#461]).
-
-### Changed
-
-- Bump stackable-operator to 0.116.0 ([#439], [#443], [#444]).
-- Bump stackable-operator to 0.119.0 ([#461]).
-- Bump stackable-operator to 0.121.0 ([#466]).
-- Extend Helm deployed RBAC permissions to list and watch customresourcedefinitions required for startup condition ([#461]).
-- The operator Deployment runs with a restricted security context, so it can be deployed into namespaces that enforce the `restricted` Pod Security Standard ([#462]).
-- The operator Deployment runs with a read-only root filesystem ([#469]).
-
-### Fixed
-
-- Support ConfigMaps and Secrets with names longer than 63 characters. Previously the restarter put
-  the object name into the name part of an annotation key, which Kubernetes limits to 63 characters,
-  causing it to reject the entire StatefulSet ([#443]).
-
-[#435]: https://github.com/stackabletech/commons-operator/pull/435
-[#439]: https://github.com/stackabletech/commons-operator/pull/439
-[#443]: https://github.com/stackabletech/commons-operator/pull/443
-[#444]: https://github.com/stackabletech/commons-operator/pull/444
-[#461]: https://github.com/stackabletech/commons-operator/pull/461
-[#462]: https://github.com/stackabletech/commons-operator/pull/462
-[#466]: https://github.com/stackabletech/commons-operator/pull/466
-[#469]: https://github.com/stackabletech/commons-operator/pull/469
+## [26.7.1] - 2026-12-16
 
 ## [26.7.0] - 2026-07-21
 
