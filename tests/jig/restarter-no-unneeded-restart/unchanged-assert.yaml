@@ -1,0 +1,29 @@
+# The late pods are the ones running before the changes, and late's template is still the one the
+# StatefulSet was created with. upgrade's template is still the one the first write left, so the
+# second write did not restart it either.
+{% for uid in [vars.late_0, vars.late_1, vars.late_2] %}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: late-{{ loop.index0 }}
+  uid: "{{ uid }}"
+  labels:
+    jig.stackable.tech/assertion: match
+{% endfor %}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: late
+  generation: 1
+  labels:
+    jig.stackable.tech/assertion: match
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: upgrade
+  generation: 2
+  labels:
+    jig.stackable.tech/assertion: match

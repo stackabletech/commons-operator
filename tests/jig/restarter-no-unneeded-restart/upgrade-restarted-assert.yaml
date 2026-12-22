@@ -1,0 +1,33 @@
+# The first write to upgrade-config, a label alone, restarts the pods once: the restarter cannot tell
+# what content the old value stood for, so it replaces it with the content digest, and both pods
+# run from that template.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: upgrade
+  generation: 2
+  labels:
+    jig.stackable.tech/assertion: match
+spec:
+  template:
+    metadata:
+      annotations:
+        configmap.restarter.stackable.tech/upgrade-config: {$jig/regex: '^[0-9a-f]{32}$'}
+status:
+  observedGeneration: {$jig/sameAs: metadata.generation}
+  readyReplicas: {$jig/sameAs: spec.replicas}
+  updatedReplicas: {$jig/sameAs: spec.replicas}
+  currentRevision: {$jig/sameAs: status.updateRevision}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    jig.stackable.tech/assertion: all
+    jig.stackable.tech/count: "2"
+    app: upgrade
+  annotations:
+    configmap.restarter.stackable.tech/upgrade-config: {$jig/regex: '^[0-9a-f]{32}$'}
+status:
+  conditions[type=Ready]:
+    status: "True"

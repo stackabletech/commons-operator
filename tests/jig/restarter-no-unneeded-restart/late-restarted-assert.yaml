@@ -1,0 +1,26 @@
+# Every late pod was created from the template as the restarter left it, which holds the content
+# digest of late-config.
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    jig.stackable.tech/assertion: all
+    jig.stackable.tech/count: "3"
+    app: late
+  annotations:
+    configmap.restarter.stackable.tech/late-config: '{{ vars.late_digest }}'
+status:
+  conditions[type=Ready]:
+    status: "True"
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: late
+  labels:
+    jig.stackable.tech/assertion: match
+spec:
+  template:
+    metadata:
+      annotations:
+        configmap.restarter.stackable.tech/late-config: {$jig/regex: '^[0-9a-f]{32}$'}

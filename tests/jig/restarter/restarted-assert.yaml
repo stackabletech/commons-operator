@@ -1,0 +1,14 @@
+# The restarter changed the template after configmap-not-ignored's content changed, so the
+# generation grew past the one read at the task's start, and the rollout of that template finished.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: test
+  labels:
+    jig.stackable.tech/assertion: match
+  generation: {$jig/gt: "{{ vars.generation }}"}
+status:
+  observedGeneration: {$jig/sameAs: metadata.generation}
+  readyReplicas: {$jig/sameAs: spec.replicas}
+  updatedReplicas: {$jig/sameAs: spec.replicas}
+  currentRevision: {$jig/sameAs: status.updateRevision}

@@ -1,0 +1,35 @@
+# A StatefulSet as an operator from before content digests left it: the pod template records
+# upgrade-config as `<uid>/<resourceVersion>`. The webhook and the restarter keep that value while
+# the ConfigMap is not written, so taking up content digests restarts nothing by itself.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: upgrade
+  labels:
+    restarter.stackable.tech/enabled: "true"
+spec:
+  selector:
+    matchLabels:
+      app: upgrade
+  serviceName: upgrade
+  replicas: 2
+  template:
+    metadata:
+      labels:
+        app: upgrade
+      annotations:
+        configmap.restarter.stackable.tech/upgrade-config: "{{ vars.upgrade_config_uid }}/{{ vars.upgrade_config_version }}"
+    spec:
+      serviceAccountName: integration-tests-sa
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: test
+          image: {{ consts.testing_tools_image }}
+          command: [sleep, infinity]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+      volumes:
+        - name: config
+          configMap:
+            name: upgrade-config

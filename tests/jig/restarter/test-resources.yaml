@@ -1,0 +1,124 @@
+# Three pairs of a ConfigMap and a Secret, each mounted twice: once as a volume, which the kubelet
+# updates in place, and once through `subPath`, which a container sees only as it was when the
+# container started. A `subPath` mount holding the new revision is therefore a new container.
+#
+# - `*-not-ignored`: the restarter has to restart the pod when one changes.
+# - `*-self-ignored`: labelled `restarter.stackable.tech/ignore`.
+# - `*-ignored-in-statefulset`: named in the StatefulSet's `ignore-configmap.0` and
+#   `ignore-secret.0` annotations.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: configmap-not-ignored
+data:
+  revision: "1"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ consts.secret_name }}
+stringData:
+  revision: "1"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: configmap-self-ignored
+  labels:
+    restarter.stackable.tech/ignore: "true"
+data:
+  revision: "1"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: secret-self-ignored
+  labels:
+    restarter.stackable.tech/ignore: "true"
+stringData:
+  revision: "1"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: configmap-ignored-in-statefulset
+data:
+  revision: "1"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: secret-ignored-in-statefulset
+stringData:
+  revision: "1"
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: test
+  labels:
+    restarter.stackable.tech/enabled: "true"
+  annotations:
+    restarter.stackable.tech/ignore-configmap.0: configmap-ignored-in-statefulset
+    restarter.stackable.tech/ignore-secret.0: secret-ignored-in-statefulset
+spec:
+  selector:
+    matchLabels:
+      app: test
+  serviceName: test
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: test
+    spec:
+      serviceAccountName: integration-tests-sa
+      terminationGracePeriodSeconds: 5
+      volumes:
+        - name: configmap-not-ignored
+          configMap:
+            name: configmap-not-ignored
+        - name: secret-not-ignored
+          secret:
+            secretName: {{ consts.secret_name }}
+        - name: configmap-self-ignored
+          configMap:
+            name: configmap-self-ignored
+        - name: secret-self-ignored
+          secret:
+            secretName: secret-self-ignored
+        - name: configmap-ignored-in-statefulset
+          configMap:
+            name: configmap-ignored-in-statefulset
+        - name: secret-ignored-in-statefulset
+          secret:
+            secretName: secret-ignored-in-statefulset
+      containers:
+        - name: test
+          image: {{ consts.testing_tools_image }}
+          command: [sleep, infinity]
+          volumeMounts:
+            - {name: configmap-not-ignored, mountPath: /config/configmap-not-ignored}
+            - {name: configmap-not-ignored, mountPath: /config/configmap-not-ignored-subpath/revision, subPath: revision}
+            - {name: secret-not-ignored, mountPath: /config/secret-not-ignored}
+            - {name: secret-not-ignored, mountPath: /config/secret-not-ignored-subpath/revision, subPath: revision}
+            - {name: configmap-self-ignored, mountPath: /config/configmap-self-ignored}
+            - {name: configmap-self-ignored, mountPath: /config/configmap-self-ignored-subpath/revision, subPath: revision}
+            - {name: secret-self-ignored, mountPath: /config/secret-self-ignored}
+            - {name: secret-self-ignored, mountPath: /config/secret-self-ignored-subpath/revision, subPath: revision}
+            - {name: configmap-ignored-in-statefulset, mountPath: /config/configmap-ignored-in-statefulset}
+            - {name: configmap-ignored-in-statefulset, mountPath: /config/configmap-ignored-in-statefulset-subpath/revision, subPath: revision}
+            - {name: secret-ignored-in-statefulset, mountPath: /config/secret-ignored-in-statefulset}
+            - {name: secret-ignored-in-statefulset, mountPath: /config/secret-ignored-in-statefulset-subpath/revision, subPath: revision}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: test
+  labels:
+    jig.stackable.tech/assertion: match
+status:
+  observedGeneration: {$jig/sameAs: metadata.generation}
+  readyReplicas: {$jig/sameAs: spec.replicas}
+  currentRevision: {$jig/sameAs: status.updateRevision}

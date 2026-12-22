@@ -1,0 +1,19 @@
+# test-0 is the pod that was running before the change, and the StatefulSet's template is the one
+# it was created from.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-0
+  uid: "{{ vars.uid }}"
+  labels:
+    jig.stackable.tech/assertion: match
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: test
+  labels:
+    jig.stackable.tech/assertion: match
+status:
+  observedGeneration: {$jig/sameAs: metadata.generation}
+  currentRevision: {$jig/sameAs: status.updateRevision}

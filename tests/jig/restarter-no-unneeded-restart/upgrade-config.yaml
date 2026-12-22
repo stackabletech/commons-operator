@@ -1,0 +1,8 @@
+# The ConfigMap the `upgrade` StatefulSet mounts. It exists first, so its uid and resourceVersion can
+# be read into the annotation value an operator from before content digests wrote.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: upgrade-config
+data:
+  foo: bar

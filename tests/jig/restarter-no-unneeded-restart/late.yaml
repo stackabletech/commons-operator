@@ -1,0 +1,71 @@
+# The ConfigMaps exist before the StatefulSet, so the mutating webhook records them at creation and
+# the restarter has no reason to change the template. `unrelated` is referenced by nothing.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: late-config
+data:
+  foo: bar
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: late-config-2
+data:
+  foo: bar
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: unrelated
+data:
+  foo: bar
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: late
+  labels:
+    restarter.stackable.tech/enabled: "true"
+spec:
+  selector:
+    matchLabels:
+      app: late
+  serviceName: late
+  replicas: 3
+  template:
+    metadata:
+      labels:
+        app: late
+    spec:
+      serviceAccountName: integration-tests-sa
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: test
+          image: {{ consts.testing_tools_image }}
+          command: [sleep, infinity]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+          envFrom:
+            - configMapRef:
+                name: late-config-2
+      volumes:
+        - name: config
+          configMap:
+            name: late-config
+---
+# The restarter's own field manager on the StatefulSet shows that its controller reconciled it, and
+# generation 1 that the reconcile left the pod template as it was created.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: late
+  generation: 1
+  managedFields[manager=restarter.stackable.tech/statefulset]: {}
+  labels:
+    jig.stackable.tech/assertion: match
+status:
+  observedGeneration: {$jig/sameAs: metadata.generation}
+  readyReplicas: {$jig/sameAs: spec.replicas}
+  currentRevision: {$jig/sameAs: status.updateRevision}

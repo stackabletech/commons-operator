@@ -1,0 +1,27 @@
+# The running test-0 was created from the template as the restarter left it, which holds the
+# content digest of configmap-not-ignored, 32 hexadecimal characters. The digest is keyed with a
+# Secret in the operator's namespace, so the case cannot compute it and compares with the template
+# instead.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-0
+  annotations:
+    configmap.restarter.stackable.tech/configmap-not-ignored: '{{ vars.digest }}'
+  labels:
+    jig.stackable.tech/assertion: match
+status:
+  conditions[type=Ready]:
+    status: "True"
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: test
+  labels:
+    jig.stackable.tech/assertion: match
+spec:
+  template:
+    metadata:
+      annotations:
+        configmap.restarter.stackable.tech/configmap-not-ignored: {$jig/regex: '^[0-9a-f]{32}$'}

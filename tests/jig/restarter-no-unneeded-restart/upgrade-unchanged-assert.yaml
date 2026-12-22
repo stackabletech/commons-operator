@@ -1,0 +1,31 @@
+# The restarter has reconciled `upgrade`, which its field manager shows, and kept the old value:
+# the template is the one the StatefulSet was created with, and both pods run from it.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: upgrade
+  generation: 1
+  managedFields[manager=restarter.stackable.tech/statefulset]: {}
+  labels:
+    jig.stackable.tech/assertion: match
+spec:
+  template:
+    metadata:
+      annotations:
+        configmap.restarter.stackable.tech/upgrade-config: "{{ vars.upgrade_config_uid }}/{{ vars.upgrade_config_version }}"
+status:
+  observedGeneration: {$jig/sameAs: metadata.generation}
+  readyReplicas: {$jig/sameAs: spec.replicas}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    jig.stackable.tech/assertion: all
+    jig.stackable.tech/count: "2"
+    app: upgrade
+  annotations:
+    configmap.restarter.stackable.tech/upgrade-config: "{{ vars.upgrade_config_uid }}/{{ vars.upgrade_config_version }}"
+status:
+  conditions[type=Ready]:
+    status: "True"

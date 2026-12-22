@@ -1,0 +1,65 @@
+# The StatefulSet comes before the ConfigMaps its pods reference, so the mutating webhook records
+# them as missing and the restarter has to roll the pods once they exist. That restart is expected;
+# the claim is that the restarter catches up, and the pods end up created from a template that
+# records both ConfigMaps.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: early
+  labels:
+    restarter.stackable.tech/enabled: "true"
+spec:
+  selector:
+    matchLabels:
+      app: early
+  serviceName: early
+  replicas: 3
+  template:
+    metadata:
+      labels:
+        app: early
+    spec:
+      serviceAccountName: integration-tests-sa
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: test
+          image: {{ consts.testing_tools_image }}
+          command: [sleep, infinity]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+          envFrom:
+            - configMapRef:
+                name: early-config-2
+      volumes:
+        - name: config
+          configMap:
+            name: early-config
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: early-config
+data:
+  foo: bar
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: early-config-2
+data:
+  foo: bar
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    jig.stackable.tech/assertion: all
+    jig.stackable.tech/count: "3"
+    app: early
+  annotations:
+    configmap.restarter.stackable.tech/early-config: {$jig/regex: '^[0-9a-f]{32}$'}
+    configmap.restarter.stackable.tech/early-config-2: {$jig/regex: '^[0-9a-f]{32}$'}
+status:
+  conditions[type=Ready]:
+    status: "True"
