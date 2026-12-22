@@ -1,26 +1,5 @@
-# The ConfigMaps come before the StatefulSet, so the webhook records them at creation and the
-# restarter has no reason to change the template. `unrelated` is referenced by nothing.
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: late-config
-data:
-  foo: bar
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: late-config-2
-data:
-  foo: bar
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: unrelated
-data:
-  foo: bar
----
+# The ConfigMaps in late-config.yaml exist already, so the webhook records them at creation and the
+# restarter has no reason to change the template.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -61,7 +40,7 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: late
-  generation: 1
+  generation: {$jig/le: 1}
   managedFields[manager=restarter.stackable.tech/statefulset]: {}
   labels:
     jig.stackable.tech/assertion: match

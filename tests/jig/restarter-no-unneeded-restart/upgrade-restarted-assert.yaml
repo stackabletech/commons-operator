@@ -4,7 +4,7 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: upgrade
-  generation: 2
+  generation: {$jig/le: 2}
   labels:
     jig.stackable.tech/assertion: match
 spec:

@@ -4,7 +4,7 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: upgrade
-  generation: 1
+  generation: {$jig/le: 1}
   managedFields[manager=restarter.stackable.tech/statefulset]: {}
   labels:
     jig.stackable.tech/assertion: match

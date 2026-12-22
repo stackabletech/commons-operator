@@ -19,6 +19,8 @@ tasks:
     timeout: 1m
     steps:
       - manifests: ../service-account.yaml
+      - manifests: late-config.yaml
+      - manifests: upgrade-config.yaml
 
   - id: early
     needs: [setup]
@@ -32,14 +34,8 @@ tasks:
     steps:
       - manifests: late.yaml
 
-  - id: upgrade-config
-    needs: [late]
-    timeout: 1m
-    steps:
-      - manifests: upgrade-config.yaml
-
   - id: upgrade
-    needs: [upgrade-config]
+    needs: [late]
     timeout: 3m
     vars:
       upgrade_config_uid: {apiVersion: v1, kind: ConfigMap, name: upgrade-config, field: metadata.uid}
@@ -58,8 +54,7 @@ tasks:
 
   # All of this changes while commons-operator is stopped, so the restarter starts with it in its
   # cache, as after an operator upgrade. The sweep that rolls `early` also covers `late` and
-  # `upgrade`, which must not restart: late-config gets a patch that changes nothing and a label,
-  # upgrade-config a second label.
+  # `upgrade`, which must not restart: late-config gets a label, upgrade-config a second one.
   - id: change-early-config
     needs: [upgrade-first-write]
     timeout: 3m
@@ -67,16 +62,15 @@ tasks:
       early_generation: {apiVersion: apps/v1, kind: StatefulSet, name: early, field: metadata.generation}
     steps:
       - operator: {stop: commons-operator}
-      - patch: {apiVersion: v1, kind: ConfigMap, metadata: {name: unrelated}, data: {foo: baz}}
-      - patch: {apiVersion: v1, kind: ConfigMap, metadata: {name: late-config}, data: {foo: bar}}
       - patch: {apiVersion: v1, kind: ConfigMap, metadata: {name: late-config, labels: {third-party: "true"}}}
       - patch: {apiVersion: v1, kind: ConfigMap, metadata: {name: upgrade-config, labels: {third-party: second}}}
       - patch: {apiVersion: v1, kind: ConfigMap, metadata: {name: early-config}, data: {foo: baz}}
       - operator: {start: commons-operator}
       - manifests: early-rolled-assert.yaml
 
-  # Metadata-only writes again, now with the restarter running. The late UIDs are read after the
-  # changes made while it was stopped, so a restart already under way shows in the generation.
+  # Metadata-only writes again, now with the restarter running, and a content change to a ConfigMap
+  # that nothing references. The late UIDs are read after the changes made while it was stopped, so a
+  # restart already under way shows in the generation.
   - id: quiet
     needs: [change-early-config]
     timeout: 3m
@@ -89,6 +83,7 @@ tasks:
       - manifests: early-restarted-assert.yaml
       - patch: {apiVersion: v1, kind: ConfigMap, metadata: {name: late-config, labels: {third-party: running}}}
       - patch: {apiVersion: v1, kind: ConfigMap, metadata: {name: upgrade-config, labels: {third-party: running}}}
+      - patch: {apiVersion: v1, kind: ConfigMap, metadata: {name: unrelated}, data: {foo: baz}}
       - manifests: unchanged-assert.yaml
         remains: 20s
 

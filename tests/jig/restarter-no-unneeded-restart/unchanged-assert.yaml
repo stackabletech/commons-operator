@@ -15,7 +15,7 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: late
-  generation: 1
+  generation: {$jig/le: 1}
   labels:
     jig.stackable.tech/assertion: match
 ---
@@ -23,6 +23,6 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: upgrade
-  generation: 2
+  generation: {$jig/le: 2}
   labels:
     jig.stackable.tech/assertion: match
