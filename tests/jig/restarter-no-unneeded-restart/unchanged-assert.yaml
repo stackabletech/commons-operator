@@ -1,6 +1,6 @@
 # The late pods are the ones running before the changes, and late's template is still the one the
 # StatefulSet was created with. upgrade's template is still the one the first write left, so the
-# second write did not restart it either.
+# later writes did not restart it either.
 {% for uid in [vars.late_0, vars.late_1, vars.late_2] %}
 ---
 apiVersion: v1

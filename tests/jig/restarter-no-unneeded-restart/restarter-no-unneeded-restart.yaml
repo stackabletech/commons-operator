@@ -82,8 +82,10 @@ tasks:
       - operator: {start: commons-operator}
       - manifests: early-rolled-assert.yaml
 
-  # The hold starts once `early` has replaced all three pods. The late UIDs are bound after the
-  # patches, so a restart already under way by then shows as the StatefulSet's generation.
+  # Once `early` has replaced all three pods, late-config and upgrade-config each get another label,
+  # this time with the restarter running, and the hold starts. The late UIDs are bound after the
+  # changes made while it was stopped, so a restart already under way by then shows as the
+  # StatefulSet's generation.
   - id: quiet
     needs: [change-early-config]
     timeout: 3m
@@ -94,6 +96,8 @@ tasks:
       early_digest: {apiVersion: apps/v1, kind: StatefulSet, name: early, field: 'spec.template.metadata.annotations."configmap.restarter.stackable.tech/early-config"'}
     steps:
       - manifests: early-restarted-assert.yaml
+      - patch: {apiVersion: v1, kind: ConfigMap, metadata: {name: late-config, labels: {third-party: running}}}
+      - patch: {apiVersion: v1, kind: ConfigMap, metadata: {name: upgrade-config, labels: {third-party: running}}}
       - manifests: unchanged-assert.yaml
         remains: 20s
 
