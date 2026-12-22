@@ -1,5 +1,4 @@
-# Every late pod was created from the template as the restarter left it, which holds the content
-# digest of late-config.
+# Every late pod runs from the template that holds the content digest of late-config.
 apiVersion: v1
 kind: Pod
 metadata:

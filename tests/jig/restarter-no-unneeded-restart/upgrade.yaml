@@ -1,6 +1,6 @@
-# A StatefulSet as an operator from before content digests left it: the pod template records
-# upgrade-config as `<uid>/<resourceVersion>`. The webhook and the restarter keep that value while
-# the ConfigMap is not written, so taking up content digests restarts nothing by itself.
+# As an operator from before content digests left it, with upgrade-config recorded as
+# `<uid>/<resourceVersion>`. The value stays until the ConfigMap is written, so taking up digests
+# restarts nothing by itself.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:

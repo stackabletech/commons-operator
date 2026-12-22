@@ -1,22 +1,18 @@
-# A StatefulSet created after the ConfigMaps its pods reference is not restarted: not by the
-# restarter's first reconcile, not by changes to objects its pods do not reference, and not by a
-# write that changes only a referenced ConfigMap's metadata. It is restarted when the content of one
-# it references changes.
+# A StatefulSet created after the ConfigMaps it references is not restarted by the restarter's first
+# reconcile, by changes to objects it does not reference, or by a metadata-only write to one it
+# does. It is restarted when the content of a referenced ConfigMap changes.
 #
-# Also the upgrade from an operator that tracked `<uid>/<resourceVersion>` instead of content: a
-# StatefulSet carrying that old value keeps it and is not restarted, the first write to the
-# ConfigMap restarts it once and replaces the value by the content digest, and a second
-# metadata-only write does not restart it again.
+# The upgrade from an operator that recorded `<uid>/<resourceVersion>` instead of a content digest:
+# the StatefulSet keeps the old value until the first write to the ConfigMap, which restarts it once
+# and records the digest. Later metadata-only writes do not restart it.
 #
-# A `generation: 1` read once, at the moment `late` is ready, would pass before the restarter has
-# looked at all. So the restarter is shown to have looked before each "did not restart" claim, and
-# the claim is held: its field manager on `late` and `upgrade`, `early` rolling for a change made
-# while commons-operator was stopped together with the ones `late` and `upgrade` have to ignore,
-# and `late` finally rolling for a change of its own.
+# "Not restarted" also holds before the restarter has looked, so each claim comes with evidence that
+# it did: its field manager on `late` and `upgrade`, `early` rolling for a change made in the same
+# operator downtime as theirs, and `late` finally rolling for a change of its own.
 #
-# Exclusive, because it stops commons-operator, which every namespace on the cluster depends on.
+# Exclusive, because it stops commons-operator for the whole cluster.
 #
-# The pods have no headless Service, because nothing resolves one.
+# No headless Services, because nothing resolves them.
 exclusive: true
 tasks:
   - id: setup
@@ -60,13 +56,10 @@ tasks:
       - patch: {apiVersion: v1, kind: ConfigMap, metadata: {name: upgrade-config, labels: {third-party: first}}}
       - manifests: upgrade-restarted-assert.yaml
 
-  # While commons-operator is stopped: `unrelated` changes, late-config gets a patch that writes
-  # nothing and a label, upgrade-config gets a second label, and early-config's content changes. The
-  # restarter that starts afterwards reconciles every enabled StatefulSet with all of it in its
-  # cache, so `early` rolling shows it reconciled after them, and the sweep that rolls `early` covers
-  # `late` and `upgrade` too. A restarter starting up is also what an operator upgrade does, and it
-  # must not restart `late` either. early's generation is read before the changes, so the rollout
-  # asserted afterwards is one they set off.
+  # All of this changes while commons-operator is stopped, so the restarter starts with it in its
+  # cache, as after an operator upgrade. The sweep that rolls `early` also covers `late` and
+  # `upgrade`, which must not restart: late-config gets a patch that changes nothing and a label,
+  # upgrade-config a second label.
   - id: change-early-config
     needs: [upgrade-first-write]
     timeout: 3m
@@ -82,10 +75,8 @@ tasks:
       - operator: {start: commons-operator}
       - manifests: early-rolled-assert.yaml
 
-  # Once `early` has replaced all three pods, late-config and upgrade-config each get another label,
-  # this time with the restarter running, and the hold starts. The late UIDs are bound after the
-  # changes made while it was stopped, so a restart already under way by then shows as the
-  # StatefulSet's generation.
+  # Metadata-only writes again, now with the restarter running. The late UIDs are read after the
+  # changes made while it was stopped, so a restart already under way shows in the generation.
   - id: quiet
     needs: [change-early-config]
     timeout: 3m
@@ -101,8 +92,6 @@ tasks:
       - manifests: unchanged-assert.yaml
         remains: 20s
 
-  # late's generation is read before the change, so the rollout asserted after it is one the change
-  # set off.
   - id: change-late-config
     needs: [quiet]
     timeout: 3m

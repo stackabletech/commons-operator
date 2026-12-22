@@ -1,5 +1,5 @@
-# The ConfigMaps exist before the StatefulSet, so the mutating webhook records them at creation and
-# the restarter has no reason to change the template. `unrelated` is referenced by nothing.
+# The ConfigMaps come before the StatefulSet, so the webhook records them at creation and the
+# restarter has no reason to change the template. `unrelated` is referenced by nothing.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -55,8 +55,8 @@ spec:
           configMap:
             name: late-config
 ---
-# The restarter's own field manager on the StatefulSet shows that its controller reconciled it, and
-# generation 1 that the reconcile left the pod template as it was created.
+# The restarter has reconciled `late`, as its field manager shows, and left the template as created
+# (generation 1).
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:

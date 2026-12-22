@@ -1,6 +1,5 @@
-# Every early pod was created from the template as the restarter left it, which holds the content
-# digest of early-config, 32 hexadecimal characters. The digest is keyed with a Secret in the
-# operator's namespace, so the case cannot compute it and compares with the template instead.
+# Every early pod runs from the template that holds the content digest of early-config. The digest
+# is keyed with a Secret in the operator's namespace, so the expected value comes from the template.
 apiVersion: v1
 kind: Pod
 metadata:

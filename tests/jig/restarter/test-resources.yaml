@@ -1,8 +1,8 @@
-# Three pairs of a ConfigMap and a Secret, each mounted twice: once as a volume, which the kubelet
-# updates in place, and once through `subPath`, which a container sees only as it was when the
-# container started. A `subPath` mount holding the new revision is therefore a new container.
+# Each ConfigMap and Secret is mounted twice: as a volume, which the kubelet updates in place, and
+# through `subPath`, which stays as it was when the container started. The new revision in a
+# `subPath` mount therefore means a new container.
 #
-# - `*-not-ignored`: the restarter has to restart the pod when one changes.
+# - `*-not-ignored`: a change has to restart the pod.
 # - `*-self-ignored`: labelled `restarter.stackable.tech/ignore`.
 # - `*-ignored-in-statefulset`: named in the StatefulSet's `ignore-configmap.0` and
 #   `ignore-secret.0` annotations.

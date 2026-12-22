@@ -1,7 +1,5 @@
-# The StatefulSet comes before the ConfigMaps its pods reference, so the mutating webhook records
-# them as missing and the restarter has to roll the pods once they exist. That restart is expected;
-# the claim is that the restarter catches up, and the pods end up created from a template that
-# records both ConfigMaps.
+# The StatefulSet comes before its ConfigMaps, so the webhook records them as missing. The restarter
+# has to roll the pods once they exist, and every pod ends up with both digests.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:

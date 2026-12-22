@@ -1,5 +1,4 @@
-# test-0 is the pod that was running before the change, and the StatefulSet's template is the one
-# it was created from.
+# test-0 is still the pod from before the change, and the template is the one it was created from.
 apiVersion: v1
 kind: Pod
 metadata:

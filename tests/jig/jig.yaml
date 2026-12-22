@@ -1,23 +1,18 @@
-# The cluster needs commons-operator with its restarter mutating webhook, which is on by default.
-# Both cases run against the restarter alone: a StatefulSet labelled
-# `restarter.stackable.tech/enabled`, and the ConfigMaps and Secrets its pods reference. A single
-# node is enough.
+# Needs the restarter's mutating webhook, which commons-operator enables by default. A single node
+# is enough.
 
 consts:
   testing_tools_image: oci.stackable.tech/sdp/testing-tools:0.3.0-stackable0.0.0-dev
 
-# No dimensions. OpenShift is a detected cluster fact: `--fact openshift=true` exercises the
-# OpenShift path without an OpenShift cluster.
-#
-# No presets: a nightly run is a plain `jig run`.
+# No dimensions, so no presets: a nightly run is a plain `jig run`. OpenShift is a detected fact,
+# and `--fact openshift=true` exercises its path on any cluster.
 
-# Put on the generated namespace before any task runs.
 namespace:
   labels:
     - name: pod-security.kubernetes.io/enforce
       value: privileged
       if: facts.cluster.openshift
 
-# As tests/release.yaml. `jig run` installs those the cluster lacks.
+# As tests/release.yaml.
 operators:
   commons: 0.0.0-dev

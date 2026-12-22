@@ -1,6 +1,5 @@
-# The first write to upgrade-config, a label alone, restarts the pods once: the restarter cannot tell
-# what content the old value stood for, so it replaces it with the content digest, and both pods
-# run from that template.
+# The first write, though only a label, restarts the pods once (generation 2): the restarter cannot
+# tell what content the old value stood for. The template and both pods now hold the digest.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:

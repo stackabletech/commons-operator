@@ -1,5 +1,5 @@
-# The restarter changed early's template after early-config's content changed, so the generation
-# grew past the one read at the task's start, and the rollout of that template finished.
+# The change to early-config altered the template, so the generation is above the one read before
+# it, and the rollout finished.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:

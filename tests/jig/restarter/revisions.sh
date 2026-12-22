@@ -1,6 +1,6 @@
 #!/bin/sh
-# Runs inside test-0. Each argument is <directory under /config>=<expected revision>.
-# Exits 1 naming every mount that holds another revision, on one line, so the step's error says it.
+# Usage: revisions.sh <directory under /config>=<expected revision>...
+# Runs inside test-0.
 wrong=""
 for pair in "$@"; do
     dir=${pair%%=*}
