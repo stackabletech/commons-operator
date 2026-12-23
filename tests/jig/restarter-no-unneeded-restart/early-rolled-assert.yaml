@@ -1,0 +1,14 @@
+# The change to early-config altered the template, so the generation is above the one read before
+# it, and the rollout finished.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: early
+  labels:
+    jig.stackable.tech/assertion: match
+  generation: {$jig/gt: "{{ vars.early_generation }}"}
+status:
+  observedGeneration: {$jig/sameAs: metadata.generation}
+  readyReplicas: {$jig/sameAs: spec.replicas}
+  updatedReplicas: {$jig/sameAs: spec.replicas}
+  currentRevision: {$jig/sameAs: status.updateRevision}

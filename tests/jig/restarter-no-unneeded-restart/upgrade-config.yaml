@@ -1,0 +1,7 @@
+# Applied before `upgrade`, whose annotation needs this ConfigMap's uid and resourceVersion.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: upgrade-config
+data:
+  foo: bar

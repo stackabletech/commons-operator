@@ -1,0 +1,104 @@
+# Changing a ConfigMap or Secret that an enabled StatefulSet's pods mount restarts the pods.
+# Changing one excluded by its own label or by the StatefulSet's annotation does not.
+#
+# The Secret's 100-character name is the regression check for #443: the webhook built an annotation
+# key longer than Kubernetes allows, and the API server rejected the StatefulSet.
+#
+# Changes are patches of `data`: applying a whole object without its
+# `restarter.stackable.tech/ignore` label would drop the label, and the restarter would restart for
+# it.
+consts:
+  secret_name: secret-not-ignored-with-very-looooooooooooooooooooooooooooooooooooooooooong-name-with-100-characters
+
+tasks:
+  - id: setup
+    timeout: 1m
+    steps:
+      - manifests: ../service-account.yaml
+
+  - id: deploy
+    needs: [setup]
+    timeout: 3m
+    steps:
+      - manifests: test-resources.yaml
+      - check:
+          program: revisions.sh
+          pod: test-0
+          args:
+            - configmap-not-ignored-subpath=1
+            - secret-not-ignored-subpath=1
+            - configmap-self-ignored-subpath=1
+            - secret-self-ignored-subpath=1
+            - configmap-ignored-in-statefulset-subpath=1
+            - secret-ignored-in-statefulset-subpath=1
+
+  # The new revision in the plain volumes shows the change was delivered, the old one in the
+  # `subPath` mounts that the container is the same. The restarter sees a change at least as fast
+  # as the kubelet, so a restart it set off would show within the hold.
+  - id: change-ignored
+    needs: [deploy]
+    timeout: 3m
+    vars:
+      uid: {apiVersion: v1, kind: Pod, name: test-0, field: metadata.uid}
+    steps:
+      - patch: {apiVersion: v1, kind: ConfigMap, metadata: {name: configmap-self-ignored}, data: {revision: "2"}}
+      - patch: {apiVersion: v1, kind: Secret, metadata: {name: secret-self-ignored}, stringData: {revision: "2"}}
+      - patch: {apiVersion: v1, kind: ConfigMap, metadata: {name: configmap-ignored-in-statefulset}, data: {revision: "2"}}
+      - patch: {apiVersion: v1, kind: Secret, metadata: {name: secret-ignored-in-statefulset}, stringData: {revision: "2"}}
+      - check:
+          program: revisions.sh
+          pod: test-0
+          args:
+            - configmap-self-ignored=2
+            - secret-self-ignored=2
+            - configmap-ignored-in-statefulset=2
+            - secret-ignored-in-statefulset=2
+            - configmap-self-ignored-subpath=1
+            - secret-self-ignored-subpath=1
+            - configmap-ignored-in-statefulset-subpath=1
+            - secret-ignored-in-statefulset-subpath=1
+      - manifests: same-pod-assert.yaml
+        remains: 20s
+
+  # The ConfigMap and the Secret change one at a time: the ConfigMap's restart would show the new
+  # Secret too, and a restarter that ignored Secrets would pass.
+  - id: change-configmap
+    needs: [change-ignored]
+    timeout: 3m
+    vars:
+      generation: {apiVersion: apps/v1, kind: StatefulSet, name: test, field: metadata.generation}
+    steps:
+      - patch: {apiVersion: v1, kind: ConfigMap, metadata: {name: configmap-not-ignored}, data: {revision: "2"}}
+      - manifests: restarted-assert.yaml
+
+  # A restart reads every mount afresh, so the excluded objects' `subPath` mounts catch up too.
+  - id: configmap-restarted
+    needs: [change-configmap]
+    timeout: 3m
+    vars:
+      digest: {apiVersion: apps/v1, kind: StatefulSet, name: test, field: 'spec.template.metadata.annotations."configmap.restarter.stackable.tech/configmap-not-ignored"'}
+    steps:
+      - manifests: digest-assert.yaml
+      - check:
+          program: revisions.sh
+          pod: test-0
+          args:
+            - configmap-not-ignored-subpath=2
+            - secret-not-ignored-subpath=1
+            - configmap-self-ignored-subpath=2
+            - secret-self-ignored-subpath=2
+            - configmap-ignored-in-statefulset-subpath=2
+            - secret-ignored-in-statefulset-subpath=2
+
+  # The restarter shortens the annotation key of a name this long, so the evidence is the `subPath`
+  # mount only a new container sees, not the annotation.
+  - id: secret-restarted
+    needs: [configmap-restarted]
+    timeout: 3m
+    steps:
+      - patch: {apiVersion: v1, kind: Secret, metadata: {name: "{{ consts.secret_name }}"}, stringData: {revision: "2"}}
+      - check:
+          program: revisions.sh
+          pod: test-0
+          args:
+            - secret-not-ignored-subpath=2

@@ -1,0 +1,22 @@
+# Applied in `setup`, long before `late`: a webhook that has not seen a ConfigMap yet records it as
+# missing, and the restarter then rolls the pods. `unrelated` is referenced by nothing.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: late-config
+data:
+  foo: bar
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: late-config-2
+data:
+  foo: bar
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: unrelated
+data:
+  foo: bar

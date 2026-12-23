@@ -1,0 +1,18 @@
+# Needs the restarter's mutating webhook, which commons-operator enables by default. A single node
+# is enough.
+
+consts:
+  testing_tools_image: oci.stackable.tech/sdp/testing-tools:0.3.0-stackable0.0.0-dev
+
+# No dimensions, so no presets: a nightly run is a plain `jig run`. OpenShift is a detected fact,
+# and `--fact openshift=true` exercises its path on any cluster.
+
+namespace:
+  labels:
+    - name: pod-security.kubernetes.io/enforce
+      value: privileged
+      if: facts.cluster.openshift
+
+# As tests/release.yaml.
+operators:
+  commons: 0.0.0-dev

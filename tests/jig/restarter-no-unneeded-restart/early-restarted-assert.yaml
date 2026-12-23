@@ -1,0 +1,26 @@
+# Every early pod runs from the template that holds the content digest of early-config. The digest
+# is keyed with a Secret in the operator's namespace, so the expected value comes from the template.
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    jig.stackable.tech/assertion: all
+    jig.stackable.tech/count: "3"
+    app: early
+  annotations:
+    configmap.restarter.stackable.tech/early-config: '{{ vars.early_digest }}'
+status:
+  conditions[type=Ready]:
+    status: "True"
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: early
+  labels:
+    jig.stackable.tech/assertion: match
+spec:
+  template:
+    metadata:
+      annotations:
+        configmap.restarter.stackable.tech/early-config: {$jig/regex: '^[0-9a-f]{32}$'}

@@ -1,0 +1,28 @@
+# The late pods are the ones from before the writes, and late's template is as created (generation
+# 1). upgrade's template is as the first write left it (generation 2).
+{% for uid in [vars.late_0, vars.late_1, vars.late_2] %}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: late-{{ loop.index0 }}
+  uid: "{{ uid }}"
+  labels:
+    jig.stackable.tech/assertion: match
+{% endfor %}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: late
+  generation: {$jig/le: 1}
+  labels:
+    jig.stackable.tech/assertion: match
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: upgrade
+  generation: {$jig/le: 2}
+  labels:
+    jig.stackable.tech/assertion: match

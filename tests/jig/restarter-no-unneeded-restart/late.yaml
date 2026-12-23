@@ -1,0 +1,50 @@
+# The ConfigMaps in late-config.yaml exist already, so the webhook records them at creation and the
+# restarter has no reason to change the template.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: late
+  labels:
+    restarter.stackable.tech/enabled: "true"
+spec:
+  selector:
+    matchLabels:
+      app: late
+  serviceName: late
+  replicas: 3
+  template:
+    metadata:
+      labels:
+        app: late
+    spec:
+      serviceAccountName: integration-tests-sa
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: test
+          image: {{ consts.testing_tools_image }}
+          command: [sleep, infinity]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+          envFrom:
+            - configMapRef:
+                name: late-config-2
+      volumes:
+        - name: config
+          configMap:
+            name: late-config
+---
+# The restarter has reconciled `late`, as its field manager shows, and left the template as created
+# (generation 1).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: late
+  generation: {$jig/le: 1}
+  managedFields[manager=restarter.stackable.tech/statefulset]: {}
+  labels:
+    jig.stackable.tech/assertion: match
+status:
+  observedGeneration: {$jig/sameAs: metadata.generation}
+  readyReplicas: {$jig/sameAs: spec.replicas}
+  currentRevision: {$jig/sameAs: status.updateRevision}
